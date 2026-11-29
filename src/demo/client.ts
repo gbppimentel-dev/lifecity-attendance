@@ -846,7 +846,8 @@ function makeClient(options: Options) {
     if (
       name === 'lc_devotion_overview' ||
       name === 'lc_devotion_manage' ||
-      name === 'lc_devotion_save'
+      name === 'lc_devotion_save' ||
+      name === 'lc_devotion_bulk_save'
     ) {
       const result = devotionRpc(state, actor(), name, p, clock());
       if (name !== 'lc_devotion_overview') save();

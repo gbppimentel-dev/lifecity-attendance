@@ -57,7 +57,7 @@ begin
       m.status::text as status, da.coach_id, da.assigned_at,
       exists(select 1 from public.devotion_coaches c where c.member_id=m.id) as is_coach,
       exists(select 1 from public.app_accounts aa where aa.member_id=m.id and aa.status='active') as has_login,
-      (admin_access or coalesce((da.coach_id=a.member_id and exists(select 1 from public.devotion_coaches c where c.member_id=a.member_id)),false)) as can_record
+      coalesce((da.coach_id=a.member_id and exists(select 1 from public.devotion_coaches c where c.member_id=a.member_id)),false) as can_record
     from public.members m left join public.devotion_assignments da on da.member_id=m.id
     where admin_access or m.id=a.member_id or (da.coach_id=a.member_id and exists(select 1 from public.devotion_coaches c where c.member_id=a.member_id))
   ), records as (
@@ -138,7 +138,7 @@ begin
   perform 1 from public.members where id=p_member_id for update;
   if not found then raise exception 'Member no longer exists'; end if;
   select coach_id into assigned_coach from public.devotion_assignments where member_id=p_member_id;
-  if not public.lc_has_admin_access() and not coalesce((
+  if not coalesce((
     a.member_id is not null and assigned_coach=a.member_id and
     exists(select 1 from public.devotion_coaches where member_id=a.member_id)
   ),false) then raise exception 'You may only record devotions for your assigned members' using errcode='42501'; end if;
@@ -158,6 +158,39 @@ begin
     values(auth.uid(),p_member_id,'save_marks',previous,result);
   return result;
 end $$;
+
+create or replace function public.lc_devotion_bulk_save(p_changes jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare item jsonb; saved jsonb; results jsonb := '[]'::jsonb;
+begin
+  if not exists(select 1 from public.app_accounts a join public.devotion_coaches c on c.member_id=a.member_id
+    where a.user_id=auth.uid() and a.status='active') then
+    raise exception 'Only an active linked Life Coach may record devotions' using errcode='42501';
+  end if;
+  if p_changes is null or jsonb_typeof(p_changes)<>'array' then raise exception 'Choose members and dates to update'; end if;
+  if jsonb_array_length(p_changes) not between 1 and 1000 then raise exception 'Choose between 1 and 1000 member-days per update'; end if;
+  if exists(select 1 from jsonb_array_elements(p_changes) c
+    where jsonb_typeof(c)<>'object' or jsonb_typeof(c->'complete') is distinct from 'boolean'
+      or jsonb_typeof(c->'member_id') is distinct from 'string'
+      or jsonb_typeof(c->'devotion_date') is distinct from 'string'
+      or (c->>'devotion_date') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+      or jsonb_typeof(c->'expected_revision') is distinct from 'number'
+      or (c->>'expected_revision') !~ '^(0|[1-9][0-9]{0,8})$') then
+    raise exception 'Each devotion needs a member, date, completion status and current revision';
+  end if;
+  if exists(select 1 from jsonb_array_elements(p_changes) c group by (c->>'member_id')::uuid,(c->>'devotion_date')::date having count(*)>1) then
+    raise exception 'The same member and date cannot appear twice';
+  end if;
+  for item in select value from jsonb_array_elements(p_changes) order by value->>'member_id',value->>'devotion_date'
+  loop
+    saved := public.lc_devotion_save((item->>'member_id')::uuid,(item->>'devotion_date')::date,
+      (item->>'complete')::boolean,(item->>'complete')::boolean,(item->>'expected_revision')::integer);
+    results := results || jsonb_build_array(saved);
+  end loop;
+  return jsonb_build_object('records',results,'count',jsonb_array_length(results));
+end $$;
+revoke all on function public.lc_devotion_bulk_save(jsonb) from public,anon;
+grant execute on function public.lc_devotion_bulk_save(jsonb) to authenticated;
 
 revoke all on function public.lc_devotion_overview(integer,integer),
   public.lc_devotion_manage(text,uuid,uuid,uuid),

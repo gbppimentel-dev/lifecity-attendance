@@ -11,7 +11,7 @@ A church attendance app for LifeCity Church of Christ. It keeps member records, 
 - Attendance reports with saved historical details, CSV exports, and removal with Undo.
 - Personal member profiles, QR/ID downloads, attendance history, and profile requests.
 - Owner controls for accounts, access, appearance, activity history, and feedback tickets.
-- Life Coach assignments, manual daily Bible-reading and journal completion marks, and devotional progress summaries.
+- Life Coach assignments, daily devotion completion, bulk updates for assigned members, and devotional progress summaries.
 - Responsive desktop and phone layouts with Google sign-in through Supabase.
 
 Guests browse public services. Members see their own linked profile and history. Admins manage members, services, and attendance; the Owner also manages accounts and settings.

@@ -1517,7 +1517,9 @@ function AdminWorkspace({
             </WorkspacePanel>
 
             <WorkspacePanel active={page === 'devotions'} retain={false} label="Daily Devotions">
-              {page === 'devotions' && <Devotions />}
+              {page === 'devotions' && (
+                <Devotions onOpenMemberSpace={() => changePage('profile')} />
+              )}
             </WorkspacePanel>
 
             <WorkspacePanel active={page === 'profile'} retain={false} label="My Member Space">

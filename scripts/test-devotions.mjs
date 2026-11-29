@@ -15,9 +15,47 @@ registerHooks({
     }
   },
 });
-const { devotionDates, devotionStats, manilaToday } = await import('../src/lib/devotions.ts');
+const { buildDevotionChanges, devotionDates, devotionStats, manilaToday } =
+  await import('../src/lib/devotions.ts');
 const { createDemoClient } = await import('../src/demo/client.ts');
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+test('bulk review deduplicates selections, keeps matching records and rejects unassigned members', () => {
+  const members = [
+    { id: 'mine', can_record: true },
+    { id: 'other', can_record: false },
+  ];
+  const records = [
+    {
+      member_id: 'mine',
+      devotion_date: '2026-11-01',
+      reading_completed: true,
+      journal_completed: true,
+      revision: 3,
+    },
+  ];
+  assert.deepEqual(
+    buildDevotionChanges(
+      members,
+      records,
+      ['mine', 'mine'],
+      ['2026-11-01', '2026-11-02', '2026-11-02'],
+      true,
+    ),
+    [{ member_id: 'mine', devotion_date: '2026-11-02', complete: true, expected_revision: 0 }],
+  );
+  assert.deepEqual(buildDevotionChanges(members, records, ['mine'], ['2026-11-01'], false), [
+    { member_id: 'mine', devotion_date: '2026-11-01', complete: false, expected_revision: 3 },
+  ]);
+  assert.throws(
+    () => buildDevotionChanges(members, records, ['other'], ['2026-11-01'], true),
+    /assigned to you/,
+  );
+  assert.throws(
+    () => buildDevotionChanges(members, records, ['missing'], ['2026-11-01'], true),
+    /assigned to you/,
+  );
+});
 
 test('Manila dates and progress distinguish unchecked days from incomplete entries', () => {
   assert.equal(manilaToday(new Date('2026-11-29T17:00:00Z')), '2026-11-30');
@@ -73,6 +111,9 @@ test('devotion SQL enforces coach scope, account status, assignment changes and 
         expected ? id(expected) : null,
       ])
     ).rows[0].result;
+  const bulk = async (changes) =>
+    (await db.query('select lc_devotion_bulk_save($1::jsonb) result', [JSON.stringify(changes)]))
+      .rows[0].result;
   const save = async (member, reading = true, journal = true, revision = 0, date = '2026-01-02') =>
     (
       await db.query('select lc_devotion_save($1,$2,$3,$4,$5) result', [
@@ -182,6 +223,106 @@ test('devotion SQL enforces coach scope, account status, assignment changes and 
         await assert.rejects(save(13, true, false, 3), /assigned members/);
       },
     );
+    await t.test(
+      'Owner and Admin completion access is limited to their own coaching group',
+      async () => {
+        await as(1);
+        assert.ok((await overview()).roster.every((m) => !m.can_record));
+        await assert.rejects(save(13, true, true, 3), /assigned members/);
+        await assert.rejects(
+          bulk([
+            {
+              member_id: id(13),
+              devotion_date: '2026-01-03',
+              complete: true,
+              expected_revision: 0,
+            },
+          ]),
+          /linked Life Coach/,
+        );
+        await manage('assign', 16, 12);
+        await db.exec('reset role');
+        await db.query('update app_accounts set member_id=$1 where user_id=$2', [id(12), id(1)]);
+        await as(1);
+        assert.equal((await save(16)).revision, 1);
+        assert.equal(
+          (
+            await bulk([
+              {
+                member_id: id(16),
+                devotion_date: '2026-01-03',
+                complete: true,
+                expected_revision: 0,
+              },
+            ])
+          ).count,
+          1,
+        );
+        await assert.rejects(save(15), /assigned members/);
+        await as(2);
+        await assert.rejects(save(16, true, false, 1), /assigned members/);
+      },
+    );
+    await t.test(
+      'bulk updates are atomic across members and days, preserving stale and unauthorized records',
+      async () => {
+        await as(1);
+        await manage('assign', 15, 11);
+        await manage('assign', 13, 11);
+        await as(3);
+        const changes = [13, 15].flatMap((n) =>
+          ['2026-01-03', '2026-01-04'].map((date) => ({
+            member_id: id(n),
+            devotion_date: date,
+            complete: true,
+            expected_revision: 0,
+          })),
+        );
+        assert.equal((await bulk(changes)).count, 4);
+        const before = (await overview()).records;
+        await assert.rejects(
+          bulk([
+            { ...changes[0], complete: false, expected_revision: 1 },
+            { ...changes[1], complete: false, expected_revision: 0 },
+          ]),
+          /changed/,
+        );
+        assert.deepEqual((await overview()).records, before);
+        await assert.rejects(
+          bulk([
+            { ...changes[0], complete: false, expected_revision: 1 },
+            { ...changes[0], member_id: id(16), complete: false, expected_revision: 1 },
+          ]),
+          /assigned members/,
+        );
+        assert.deepEqual((await overview()).records, before);
+        await assert.rejects(bulk([changes[0], changes[0]]), /twice/);
+        await assert.rejects(bulk([]), /1 and 1000/);
+        await assert.rejects(bulk(Array.from({ length: 1001 }, () => changes[0])), /1 and 1000/);
+        await assert.rejects(
+          bulk([{ ...changes[0], devotion_date: '2026-01-03T00:00:00' }]),
+          /completion status/,
+        );
+        await assert.rejects(bulk([{ ...changes[0], complete: 'true' }]), /completion status/);
+        await assert.rejects(
+          bulk([{ ...changes[0], expected_revision: 0.5 }]),
+          /completion status/,
+        );
+        await assert.rejects(
+          bulk([{ ...changes[0], devotion_date: '2100-01-01' }]),
+          /past or current/,
+        );
+        const updated = await bulk(
+          changes.map((c) => ({ ...c, complete: false, expected_revision: 1 })),
+        );
+        assert.equal(updated.count, 4);
+        assert.ok(
+          updated.records.every(
+            (r) => !r.reading_completed && !r.journal_completed && r.revision === 2,
+          ),
+        );
+      },
+    );
     await t.test('anonymous, suspended and direct-table access is denied', async () => {
       await as(6);
       await assert.rejects(overview(), /Active account/);
@@ -189,6 +330,7 @@ test('devotion SQL enforces coach scope, account status, assignment changes and 
       await assert.rejects(save(15), /Active account/);
       await as(1, 'anon');
       await assert.rejects(overview(), /permission denied/);
+      await assert.rejects(bulk([]), /permission denied/);
       await as(1);
       for (const table of [
         'devotion_coaches',
@@ -202,6 +344,27 @@ test('devotion SQL enforces coach scope, account status, assignment changes and 
     const audit = await db.query('select * from devotion_audit');
     assert.ok(audit.rows.length >= 7);
     assert.ok(audit.rows.every((r) => r.actor_id));
+    await t.test(
+      'updating the installer preserves existing coaches, assignments, entries and audit history',
+      async () => {
+        const snapshot = async () => {
+          const values = {};
+          for (const name of [
+            'devotion_coaches',
+            'devotion_assignments',
+            'devotion_entries',
+            'devotion_audit',
+          ])
+            values[name] = (
+              await db.query(`select to_jsonb(t) value from ${name} t order by to_jsonb(t)::text`)
+            ).rows;
+          return values;
+        };
+        const before = await snapshot();
+        await db.exec(installer);
+        assert.deepEqual(await snapshot(), before);
+      },
+    );
   } finally {
     await db.close();
   }
@@ -252,4 +415,66 @@ test('isolated demo supports coach entry, privacy, stale revisions and persisten
   );
   c.__demo.setRole('guest');
   assert.ok((await c.rpc('lc_devotion_overview', { p_year: 2026, p_month: 11 })).error);
+});
+
+test('demo bulk actions match own-group restrictions and roll back mixed batches', async () => {
+  const c = createDemoClient({ storage: null, now: () => Date.parse('2026-11-30T01:00:00Z') });
+  let result = await c.rpc('lc_devotion_overview', { p_year: 2026, p_month: 1 });
+  const mine = result.data.roster.filter((m) => m.can_record);
+  const other = result.data.roster
+    .filter((m) => !m.can_record)
+    .sort((a, b) => b.id.localeCompare(a.id))[0];
+  const change = {
+    member_id: mine[0].id,
+    devotion_date: '2026-01-03',
+    complete: true,
+    expected_revision: 0,
+  };
+  assert.equal(
+    (
+      await c.rpc('lc_devotion_save', {
+        p_member_id: other.id,
+        p_date: change.devotion_date,
+        p_reading: true,
+        p_journal: true,
+        p_expected_revision: 0,
+      })
+    ).error?.code,
+    '42501',
+  );
+  const before = result.data.records;
+  assert.equal(
+    (
+      await c.rpc('lc_devotion_bulk_save', {
+        p_changes: [change, { ...change, member_id: other.id }],
+      })
+    ).error?.code,
+    '42501',
+  );
+  result = await c.rpc('lc_devotion_overview', { p_year: 2026, p_month: 1 });
+  assert.deepEqual(result.data.records, before);
+  assert.equal(
+    (
+      await c.rpc('lc_devotion_bulk_save', {
+        p_changes: [change, { ...change, devotion_date: '2026-01-04' }],
+      })
+    ).data.count,
+    2,
+  );
+  const saved = (await c.rpc('lc_devotion_overview', { p_year: 2026, p_month: 1 })).data.records;
+  assert.equal(
+    (
+      await c.rpc('lc_devotion_bulk_save', {
+        p_changes: [
+          { ...change, complete: false, expected_revision: 1 },
+          { ...change, devotion_date: '2026-01-04', complete: false, expected_revision: 0 },
+        ],
+      })
+    ).error?.code,
+    '40001',
+  );
+  assert.deepEqual(
+    (await c.rpc('lc_devotion_overview', { p_year: 2026, p_month: 1 })).data.records,
+    saved,
+  );
 });

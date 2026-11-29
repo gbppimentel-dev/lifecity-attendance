@@ -52,6 +52,7 @@ type Props = {
   style?: CSSProperties;
   id?: string;
   searchable?: boolean;
+  searchPlaceholder?: string;
   required?: boolean;
   'aria-labelledby'?: string;
   'aria-describedby'?: string;
@@ -135,6 +136,7 @@ export default function GlideSelect({
   style,
   id: suppliedId,
   searchable,
+  searchPlaceholder = 'Find an option…',
   required,
   'aria-labelledby': labelledBy,
   'aria-describedby': describedBy,
@@ -533,7 +535,7 @@ export default function GlideSelect({
                 <input
                   ref={search}
                   type="search"
-                  placeholder="Find an option…"
+                  placeholder={searchPlaceholder}
                   aria-label={'Find an option for ' + name}
                   autoComplete="off"
                   spellCheck={false}

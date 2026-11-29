@@ -5,7 +5,13 @@ function fail(message: string, code = 'P0001'): never {
   throw Object.assign(new Error(message), { code });
 }
 
-export function devotionRpc(state: DemoState, a: DemoRow, name: string, p: DemoRow, now: number) {
+export function devotionRpc(
+  state: DemoState,
+  a: DemoRow,
+  name: string,
+  p: DemoRow,
+  now: number,
+): DemoRow {
   const admin = ['owner', 'admin'].includes(a.role) && a.status === 'active';
   if (a.status !== 'active') fail('Active account required', '42501');
   const coaches = state.tables.devotion_coaches,
@@ -42,8 +48,7 @@ export function devotionRpc(state: DemoState, a: DemoRow, name: string, p: DemoR
         is_coach: coaches.some((c) => c.member_id === m.id),
         has_login: state.tables.accounts.some((c) => c.member_id === m.id && c.status === 'active'),
         can_record:
-          admin ||
-          (isCoach && assignments.some((d) => d.member_id === m.id && d.coach_id === a.member_id)),
+          isCoach && assignments.some((d) => d.member_id === m.id && d.coach_id === a.member_id),
       }))
       .sort((x, y) => x.name.localeCompare(y.name));
     const ids = new Set(roster.map((m) => m.id));
@@ -99,6 +104,56 @@ export function devotionRpc(state: DemoState, a: DemoRow, name: string, p: DemoR
       annual,
     };
   }
+  if (name === 'lc_devotion_bulk_save') {
+    if (!isCoach || !a.member_id)
+      fail('Only an active linked Life Coach may record devotions', '42501');
+    const changes = p.p_changes;
+    if (!Array.isArray(changes) || changes.length < 1 || changes.length > 1000)
+      fail('Choose between 1 and 1000 member-days per update');
+    const keys = new Set<string>();
+    for (const item of changes) {
+      if (
+        !item ||
+        typeof item.member_id !== 'string' ||
+        typeof item.devotion_date !== 'string' ||
+        typeof item.complete !== 'boolean' ||
+        !Number.isInteger(item.expected_revision) ||
+        item.expected_revision < 0
+      )
+        fail('Each devotion needs a member, date, completion status and current revision');
+      const key = `${item.member_id}:${item.devotion_date}`;
+      if (keys.has(key)) fail('The same member and date cannot appear twice');
+      keys.add(key);
+    }
+    const beforeEntries = structuredClone(entries),
+      beforeAudit = structuredClone(state.tables.devotion_audit);
+    try {
+      const records = [...changes]
+        .sort((x, y) =>
+          `${x.member_id}:${x.devotion_date}`.localeCompare(`${y.member_id}:${y.devotion_date}`),
+        )
+        .map((item) =>
+          devotionRpc(
+            state,
+            a,
+            'lc_devotion_save',
+            {
+              p_member_id: item.member_id,
+              p_date: item.devotion_date,
+              p_reading: item.complete,
+              p_journal: item.complete,
+              p_expected_revision: item.expected_revision,
+            },
+            now,
+          ),
+        );
+      return { records, count: records.length };
+    } catch (error) {
+      state.tables.devotion_entries = beforeEntries;
+      state.tables.devotion_audit = beforeAudit;
+      throw error;
+    }
+  }
   const member = state.tables.members.find((m) => m.id === p.p_member_id);
   if (!member) fail('Member no longer exists');
   const assignment = assignments.find((d) => d.member_id === member.id);
@@ -139,7 +194,7 @@ export function devotionRpc(state: DemoState, a: DemoRow, name: string, p: DemoR
       }
     } else fail('Unknown coaching action');
   } else if (name === 'lc_devotion_save') {
-    if (!admin && (!isCoach || !assignment || assignment.coach_id !== a.member_id))
+    if (!isCoach || !assignment || assignment.coach_id !== a.member_id)
       fail('You may only record devotions for your assigned members', '42501');
     if (
       typeof p.p_date !== 'string' ||
@@ -181,5 +236,5 @@ export function devotionRpc(state: DemoState, a: DemoRow, name: string, p: DemoR
     after_value: result,
     created_at: new Date(now).toISOString(),
   });
-  return name === 'lc_devotion_manage' ? { changed: true } : result;
+  return name === 'lc_devotion_manage' ? { changed: true } : result!;
 }

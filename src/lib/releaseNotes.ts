@@ -10,6 +10,20 @@ const note = (text: string, audiences: readonly ReleaseAudience[] = all): Highli
 });
 export const releaseNotes: Release[] = [
   {
+    version: 'Pre-Launch · Devotion Workflow',
+    title: 'My Members and Bulk Devotion Updates',
+    highlights: [
+      note(
+        'My Members brings your coaching group into one workspace. Choose members and dates, review the selection, then save one Devotion complete status for each day. Bulk saves protect the entire update when a record or assignment changes.',
+        signedIn,
+      ),
+      note(
+        'Devotions uses the app’s custom searchable selectors, clearer setup steps and a separate Life Coaches area. Church Overview is read-only; even Owner and Admin accounts can record completion only for members assigned to their own linked Life Coach profile.',
+        staff,
+      ),
+    ],
+  },
+  {
     version: 'Pre-Launch · Daily Devotions',
     title: 'Life Coaches and Daily Devotional Progress',
     highlights: [

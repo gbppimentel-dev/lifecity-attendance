@@ -37,6 +37,47 @@ export type DevotionOverview = {
   }[];
 };
 
+export type DevotionChange = {
+  member_id: string;
+  devotion_date: string;
+  complete: boolean;
+  expected_revision: number;
+};
+
+export function devotionComplete(entry?: DevotionEntry) {
+  return !!entry?.reading_completed && !!entry?.journal_completed;
+}
+
+export function buildDevotionChanges(
+  members: DevotionMember[],
+  records: DevotionEntry[],
+  selectedIds: string[],
+  dates: string[],
+  complete: boolean,
+): DevotionChange[] {
+  const uniqueIds = [...new Set(selectedIds)],
+    uniqueDates = [...new Set(dates)].sort();
+  const selected = uniqueIds.map((id) => members.find((m) => m.id === id));
+  if (selected.some((m) => !m?.can_record))
+    throw new Error(
+      'You can only update members assigned to you. Refresh your group before continuing.',
+    );
+  return selected.flatMap((member) =>
+    uniqueDates.flatMap((date) => {
+      const entry = records.find((r) => r.member_id === member!.id && r.devotion_date === date);
+      if (entry && devotionComplete(entry) === complete) return [];
+      return [
+        {
+          member_id: member!.id,
+          devotion_date: date,
+          complete,
+          expected_revision: entry?.revision ?? 0,
+        },
+      ];
+    }),
+  );
+}
+
 export function manilaToday(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Manila',
