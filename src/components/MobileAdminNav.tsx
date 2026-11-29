@@ -10,15 +10,30 @@ import {
   Users,
   X,
   ChevronRight,
+  BookOpen,
 } from 'lucide-react';
 
-type Page = 'dashboard' | 'members' | 'events' | 'scanner' | 'records' | 'settings' | 'profile';
+type Page =
+  | 'dashboard'
+  | 'members'
+  | 'events'
+  | 'scanner'
+  | 'records'
+  | 'settings'
+  | 'profile'
+  | 'devotions';
 const primary = [
   { page: 'dashboard' as const, label: 'Dashboard', Icon: LayoutDashboard },
   { page: 'scanner' as const, label: 'Scanner', Icon: Camera },
   { page: 'events' as const, label: 'Services', Icon: CalendarDays },
 ];
 const extra = [
+  {
+    page: 'devotions' as const,
+    label: 'Devotions',
+    description: 'Life Coaches, daily marks, and devotional progress.',
+    Icon: BookOpen,
+  },
   {
     page: 'members' as const,
     label: 'Members',

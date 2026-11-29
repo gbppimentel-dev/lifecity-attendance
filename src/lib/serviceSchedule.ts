@@ -5,6 +5,10 @@ export function calendarDate(year: number, month: number, day: number) {
   return date;
 }
 
+export function serviceEndTime(startsAt: string, endsAt: string | null) {
+  return endsAt ? Date.parse(endsAt) : Date.parse(startsAt) + 3 * 60 * 60 * 1000;
+}
+
 export function isoDate(date: Date) {
   return `${String(date.getUTCFullYear()).padStart(4, '0')}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
 }

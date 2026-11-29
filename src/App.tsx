@@ -23,6 +23,7 @@ import FeedbackWidget from './components/FeedbackWidget';
 
 import { changeWithMotion, MotionPresence, motionEnabled } from './lib/motion';
 import { uiMessage } from './lib/uiText';
+import { serviceEndTime } from './lib/serviceSchedule';
 import { revealWorkspaceRegion } from './lib/workspaceViewport';
 
 import type { Session } from '@supabase/supabase-js';
@@ -39,6 +40,7 @@ import {
 import { preloadable } from './lib/preloadable';
 import { WorkspaceCacheProvider } from './lib/workspaceCache';
 import {
+  BookOpen,
   Heart,
   QrCode,
   Sparkles,
@@ -75,6 +77,7 @@ import { getDemoRole } from './demo/client';
 import ScreenBoundary from './components/ScreenBoundary';
 import WorkspacePanel from './components/WorkspacePanel';
 
+const Devotions = preloadable(() => import('./components/Devotions'));
 const MemberPortal = preloadable(() => import('./components/MemberPortal'));
 const MemberLinkRequests = preloadable(() => import('./components/MemberLinkRequests'));
 const ServiceExport = lazy(() => import('./components/ServiceExport'));
@@ -85,7 +88,15 @@ const AttendanceScanner = preloadable(() => import('./components/AttendanceScann
 const Dashboard = preloadable(() => import('./components/Dashboard'));
 const MemberManager = preloadable(() => import('./components/MemberManager'));
 
-type Page = 'dashboard' | 'members' | 'events' | 'scanner' | 'records' | 'settings' | 'profile';
+type Page =
+  | 'dashboard'
+  | 'members'
+  | 'events'
+  | 'scanner'
+  | 'records'
+  | 'settings'
+  | 'profile'
+  | 'devotions';
 
 type AttendanceEvent = {
   id: string;
@@ -160,7 +171,7 @@ function getServiceState(item: AttendanceEvent, now: number) {
 
   const startsAt = new Date(item.starts_at).getTime();
   if (now < startsAt) return { label: 'Upcoming', className: 'upcoming' };
-  if (now < startsAt + 3 * 60 * 60 * 1000) {
+  if (now < serviceEndTime(item.starts_at, item.ends_at)) {
     return { label: 'In Progress', className: 'in-progress' };
   }
 
@@ -834,19 +845,21 @@ function AdminWorkspace({
     const target =
       nextPage === 'dashboard'
         ? Dashboard
-        : nextPage === 'members'
-          ? MemberManager
-          : nextPage === 'records'
-            ? AttendanceRecords
-            : nextPage === 'scanner'
-              ? AttendanceScanner
-              : nextPage === 'settings' && account.role === 'owner'
-                ? SettingsWorkspace
-                : nextPage === 'profile'
-                  ? account.member_id
-                    ? MemberPortal
-                    : MemberLinkRequests
-                  : null;
+        : nextPage === 'devotions'
+          ? Devotions
+          : nextPage === 'members'
+            ? MemberManager
+            : nextPage === 'records'
+              ? AttendanceRecords
+              : nextPage === 'scanner'
+                ? AttendanceScanner
+                : nextPage === 'settings' && account.role === 'owner'
+                  ? SettingsWorkspace
+                  : nextPage === 'profile'
+                    ? account.member_id
+                      ? MemberPortal
+                      : MemberLinkRequests
+                    : null;
     return target
       ? target.preload().then(
           () => {},
@@ -1380,6 +1393,7 @@ function AdminWorkspace({
             items={[
               { value: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={17} /> },
               { value: 'members', label: 'Members', icon: <Users size={17} /> },
+              { value: 'devotions', label: 'Devotions', icon: <BookOpen size={17} /> },
               { value: 'events', label: 'Services', icon: <CalendarDays size={17} /> },
               { value: 'scanner', label: 'Scanner', icon: <Camera size={17} /> },
               { value: 'records', label: 'Records', icon: <ClipboardList size={17} /> },
@@ -1500,6 +1514,10 @@ function AdminWorkspace({
                 onOpenScanner={() => changePage('scanner')}
                 onViewRecords={() => changePage('records')}
               />
+            </WorkspacePanel>
+
+            <WorkspacePanel active={page === 'devotions'} retain={false} label="Daily Devotions">
+              {page === 'devotions' && <Devotions />}
             </WorkspacePanel>
 
             <WorkspacePanel active={page === 'profile'} retain={false} label="My Member Space">

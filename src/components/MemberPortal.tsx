@@ -6,7 +6,7 @@ import WhatsNew from './WhatsNew';
 import MyFeedback from './MyFeedback';
 
 import { uiMessage } from '../lib/uiText';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -36,7 +36,10 @@ import { MemberProfileEditor } from './ProfileChanges';
 import { supabase } from '../lib/supabase';
 import { revealWorkspaceRegion } from '../lib/workspaceViewport';
 import './member-portal.css';
+import './devotions.css';
 import './service-corner-notes.css';
+
+const Devotions = lazy(() => import('./Devotions'));
 
 type Profile = {
   id: string;
@@ -264,6 +267,7 @@ export default function MemberPortal({
   signingOut?: boolean;
   authError?: string;
 }) {
+  const [devotionsOpen, setDevotionsOpen] = useState(false);
   const [data, setData] = useState<Portal | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -540,6 +544,17 @@ export default function MemberPortal({
             </button>
           </div>
         </BorderGlow>
+        <details
+          className="lcdv-member-entry"
+          onToggle={(event) => setDevotionsOpen(event.currentTarget.open)}
+        >
+          <summary>Daily Devotions · My progress and Life Coach workspace</summary>
+          {devotionsOpen && (
+            <Suspense fallback={<p>Opening devotions…</p>}>
+              <Devotions compact />
+            </Suspense>
+          )}
+        </details>
         {loading && !data ? (
           <div className="lmp-loading" role="status">
             <span className="lmp-loading-label">

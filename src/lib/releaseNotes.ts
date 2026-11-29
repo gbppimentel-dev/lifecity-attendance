@@ -10,6 +10,28 @@ const note = (text: string, audiences: readonly ReleaseAudience[] = all): Highli
 });
 export const releaseNotes: Release[] = [
   {
+    version: 'Pre-Launch · Daily Devotions',
+    title: 'Life Coaches and Daily Devotional Progress',
+    highlights: [
+      note(
+        'Administrators can designate Life Coaches and assign members. Devotions brings daily, monthly, and yearly progress into one overview, with a filter for each coach.',
+        staff,
+      ),
+      note(
+        'Life Coaches use their linked member account to record Bible reading and journal completion for their assigned members. Members can view their own progress. Journal contents stay outside LifeCity Attendance.',
+        signedIn,
+      ),
+      note(
+        'Each saved entry records who updated it and when. Days without an entry are shown as not checked, and newer marks are protected from stale saves.',
+        signedIn,
+      ),
+      note(
+        'Services stay available until their scheduled end time. Services without an end time retain the three-hour window.',
+        signedIn,
+      ),
+    ],
+  },
+  {
     version: 'Pre-Launch · Workspace Animations',
     title: 'Smoother Tabs and Returning Headings',
     highlights: [

@@ -10,7 +10,16 @@ import {
   parseServiceTime,
   quarterTime,
   nextQuarterTime,
+  serviceEndTime,
 } from '../src/lib/serviceSchedule.ts';
+
+test('an explicit service end keeps a five-hour presentation open beyond the three-hour fallback', () => {
+  const start = '2026-11-30T07:30:00+08:00',
+    end = '2026-11-30T12:30:00+08:00';
+  assert.equal(serviceEndTime(start, end), Date.parse(end));
+  assert.ok(Date.parse('2026-11-30T12:00:00+08:00') < serviceEndTime(start, end));
+  assert.equal(serviceEndTime(start, null), Date.parse('2026-11-30T10:30:00+08:00'));
+});
 
 test('calendar dates reject nonexistent days and preserve leap days', () => {
   assert.equal(parseServiceDate('2026-02-29'), null);

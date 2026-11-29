@@ -157,6 +157,10 @@ export function createDemoState(now = Date.now()): DemoState {
       profile_requests: [],
       feedback: [],
       activity: [],
+      devotion_coaches: [],
+      devotion_assignments: [],
+      devotion_entries: [],
+      devotion_audit: [],
     },
     appearance: defaultDemoAppearance(),
     undo: {},
@@ -384,5 +388,34 @@ export function createDemoState(now = Date.now()): DemoState {
     after_value: i % 2 ? { Status: 'active' } : { Service: 'Sunday Celebration' },
     created_at: iso(now - i * 3_600_000),
   }));
+  const coachIndexes = [0, 2, 4];
+  state.tables.devotion_coaches = coachIndexes.map((i) => ({
+    member_id: state.tables.members[i].id,
+    created_at: iso(now - 40 * day),
+  }));
+  for (let group = 0; group < coachIndexes.length; group++) {
+    for (let i = 0; i < 6; i++) {
+      const member = state.tables.members[10 + group * 6 + i];
+      const coach = state.tables.members[coachIndexes[group]];
+      state.tables.devotion_assignments.push({
+        member_id: member.id,
+        coach_id: coach.id,
+        assigned_at: iso(now - 40 * day),
+      });
+      for (let offset = 0; offset < 35; offset++) {
+        if ((offset + i) % 7 === 0) continue;
+        state.tables.devotion_entries.push({
+          member_id: member.id,
+          coach_id: coach.id,
+          devotion_date: iso(now + 8 * 3600000 - offset * day).slice(0, 10),
+          reading_completed: (offset + i) % 5 !== 0,
+          journal_completed: (offset + i) % 4 !== 0,
+          recorded_by: demoId(6, group === 1 ? 3 : 1),
+          updated_at: iso(now - offset * day),
+          revision: 1,
+        });
+      }
+    }
+  }
   return state;
 }

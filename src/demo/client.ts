@@ -6,6 +6,7 @@ import {
   demoId,
 } from './data';
 import type { DemoRole, DemoRow, DemoState, DemoStorage } from './types';
+import { devotionRpc } from './devotions';
 
 export const DEMO_STORAGE_KEY = 'lifecity-demo:database:v1';
 type Result = { data: any; error: { message: string; code: string } | null; count?: number | null };
@@ -58,6 +59,15 @@ function makeClient(options: Options) {
   } catch {}
   const savedDate = saved?.version === 1 ? Date.parse(saved.seededAt) : NaN;
   let state: DemoState = createDemoState(Number.isFinite(savedDate) ? savedDate : clock());
+  if (saved?.version === 1 && saved.tables) {
+    for (const name of [
+      'devotion_coaches',
+      'devotion_assignments',
+      'devotion_entries',
+      'devotion_audit',
+    ])
+      saved.tables[name] ??= clone(state.tables[name]);
+  }
   let seedAttendance = new Map(state.tables.attendance.map((row) => [row.id, JSON.stringify(row)]));
   if (
     saved?.version === 1 &&
@@ -833,6 +843,15 @@ function makeClient(options: Options) {
   }
   function runAuthenticatedRpc(name: string, p: DemoRow): any {
     actor();
+    if (
+      name === 'lc_devotion_overview' ||
+      name === 'lc_devotion_manage' ||
+      name === 'lc_devotion_save'
+    ) {
+      const result = devotionRpc(state, actor(), name, p, clock());
+      if (name !== 'lc_devotion_overview') save();
+      return result;
+    }
     switch (name) {
       case 'lc_members_page': {
         guard();

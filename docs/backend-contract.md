@@ -4,6 +4,18 @@ The frontend depends on the functions below. This inventory is not a migration; 
 
 The SQL in `supabase/` contains targeted directory-deletion and attendance-Undo updates, not a complete schema. Obtain the deployed schema and migrations before creating a new backend.
 
+`install-service-end-times.sql` updates seven existing service/report functions to honor an explicit end time, retaining the three-hour fallback for services without one. It requires the reviewed function hashes, aborts on an unexpected definition, supports safe reruns, and verifies that ownership, execution grants, security mode and configuration stay unchanged. Reports continue to use their immutable historical `service_end`, rather than the current service row.
+
+## Devotions
+
+`supabase/install-devotions.sql` adds daily devotion tracking to an existing backend. It requires the existing `members`, `app_accounts`, `auth.users`, `auth.uid()` and `lc_has_admin_access()` contracts. It creates no coaches, assignments or completion marks automatically.
+
+- `lc_devotion_overview(p_year, p_month)` returns a scoped roster, selected-month marks and annual totals. Active members see their own progress; Life Coaches also see their currently assigned members; admins and the Owner see the whole roster. Only member names, numbers, status and coaching details are returned, without journal text, QR tokens or private contact information.
+- `lc_devotion_manage(p_action, p_member_id, p_coach_id, p_expected_coach)` lets active admins and the Owner designate coaches and assign one coach per member. Reassignments require the expected previous coach. Coaches with assigned members must have their members reassigned before their status can be removed.
+- `lc_devotion_save(p_member_id, p_date, p_reading, p_journal, p_expected_revision)` records manual Bible-reading and journal completion marks. Only an active admin/Owner or the currently assigned, linked Life Coach may write. Future dates and stale revisions are rejected. Reading and journal must both be complete for a day to count as complete.
+
+The four new tables have RLS enabled and no direct access for browser roles. Validated functions provide access; `devotion_audit` retains before/after values and the actor. Reassignment preserves existing marks and their original recorder and coach. No entry means **not checked**, rather than a confirmed failure. Statistics use the current roster and elapsed Manila calendar days, including elapsed days without entries; they do not measure journal content or spiritual growth. Members can view their marks but cannot self-certify completion.
+
 | RPC                                | Frontend callers                                                                                                                                                 |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `attendance_catalog_v4`            | [src/components/AttendanceRecords.tsx](../src/components/AttendanceRecords.tsx)                                                                                  |
