@@ -16,7 +16,7 @@ A church attendance app for LifeCity Church of Christ. It keeps member records, 
 
 Guests browse public services. Members see their own linked profile and history. Admins manage members, services, and attendance; the Owner also manages accounts and settings.
 
-## Run locally
+## Run Locally
 
 Use Node.js 24 and npm. Install dependencies with `npm ci`, then copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Use a public publishable/anon key, never a service-role key.
 
@@ -43,3 +43,13 @@ Use `npm run format` to apply formatting and `npm run preview` to preview a prod
 React, TypeScript, Vite, Supabase, and Vercel. QR scanning uses html5-qrcode; QR images use qrcode.react. Papa Parse handles CSV files, Lucide supplies icons, and Motion/GSAP handle animations.
 
 The app needs an internet connection. Service times use Asia/Manila. See [contributing](CONTRIBUTING.md) for development conventions and [credits](docs/credits.md) for third-party sources. No project license has been selected.
+
+## Repository Guide
+
+| Path | Purpose |
+| --- | --- |
+| [src/](src/) | React application and shared UI |
+| [supabase/](supabase/) | Tracked backend changes |
+| [docs/backend-contract.md](docs/backend-contract.md) | Required external backend contract |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Development and contribution workflow |
+| [docs/credits.md](docs/credits.md) | Attribution and credits |
