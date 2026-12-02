@@ -4,6 +4,15 @@ A church attendance app for LifeCity Church of Christ. It keeps member records, 
 
 [Open the app](https://lifecity-attendance.vercel.app/)
 
+## Screenshots & Previews
+
+Actual local app captures using the isolated portfolio demo. All people, services and attendance figures shown are fictional. Click an image to view it at full size.
+
+<table>
+<tr><td valign="top"><a href="docs/images/dashboard-preview.jpg"><img src="docs/images/dashboard-preview.jpg" width="440" alt="LifeCity demo dashboard with attendance totals and recent gatherings"></a><br><b>Dashboard</b></td><td valign="top"><a href="docs/images/members-preview.jpg"><img src="docs/images/members-preview.jpg" width="440" alt="LifeCity member directory with filters and management controls"></a><br><b>Member Directory</b></td></tr>
+<tr><td valign="top"><a href="docs/images/services-preview.jpg"><img src="docs/images/services-preview.jpg" width="440" alt="LifeCity service scheduling and check-in setup"></a><br><b>Service Setup</b></td></tr>
+</table>
+
 ## Features
 
 - Member directory with churches, ministries, private notes, and CSV import/export.
